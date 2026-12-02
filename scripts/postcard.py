@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+import html
 import json
 import os
 import re
@@ -280,12 +281,19 @@ def data_uri(path, mime):
 
 
 def render(brief, plan, image_paths, audio_path):
+    # Everything the model writes is text, never markup. The card opens from disk,
+    # where an injected <script> would run with local-file privileges, so the brief,
+    # every caption (attribute and body) and the narration are escaped.
+    def text(value):
+        return html.escape(str(value), quote=True)
+
     figures = []
     for index, (panel, path) in enumerate(zip(plan["panels"], image_paths), start=1):
+        caption = text(panel["caption"])
         figures.append(
             '<figure class="panel">'
-            f'<img src="{data_uri(path, "image/jpeg")}" alt="{panel["caption"]}">'
-            f'<figcaption><span>{index:02d}</span>{panel["caption"]}</figcaption>'
+            f'<img src="{data_uri(path, "image/jpeg")}" alt="{caption}">'
+            f'<figcaption><span>{index:02d}</span>{caption}</figcaption>'
             "</figure>"
         )
     audio = ""
@@ -296,18 +304,29 @@ def render(brief, plan, image_paths, audio_path):
         )
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     return (
-        TEMPLATE.replace("__BRIEF__", brief)
+        TEMPLATE.replace("__CSP__", CARD_CSP)
+        .replace("__BRIEF__", text(brief))
         .replace("__PANELS__", "\n".join(figures))
         .replace("__AUDIO__", audio)
-        .replace("__NARRATION__", plan["narration"])
+        .replace("__NARRATION__", text(plan["narration"]))
         .replace("__STAMP__", stamp)
     )
+
+
+# The card is a document someone opens from disk: no scripts, no network, no forms.
+# Inline <style> and the inlined data: images/audio are the only things it may load.
+CARD_CSP = (
+    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
+    "media-src data:; connect-src 'none'; form-action 'none'"
+)
 
 
 TEMPLATE = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="__CSP__">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Postcard — __BRIEF__</title>
 <style>
