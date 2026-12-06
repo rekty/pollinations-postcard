@@ -24,8 +24,10 @@ out/jakarta/
 1. **Plan** — `openai/gpt-5.4-nano` turns the brief into four image prompts,
    four short captions and one sentence of narration, JSON only. A parse
    failure falls back to local panels instead of failing the run.
-2. **Draw** — each prompt goes to the Pollinations image endpoint with a fixed
-   seed, so the same seed reproduces the same card.
+2. **Draw** — each prompt goes to the Pollinations image endpoint on
+   `gen.pollinations.ai` with a fixed seed, so the same seed reproduces the same
+   card. Signed in, every panel is drawn with **your** key and billed to your
+   balance, exactly like the text and speech calls.
 3. **Speak** — the narration line goes to `/v1/audio/speech` as MP3.
 4. **Assemble** — `postcard.html` inlines everything as base64, so the card
    survives being moved into an email, a chat or a folder.
@@ -36,10 +38,10 @@ Copy this directory into your agent's skills folder, or point the agent at
 `SKILL.md`. Nothing else is needed: the script is Python standard library only
 (3.9+), with no dependencies to install.
 
-## Sign in (optional, no key to paste)
+## Sign in (no key to paste)
 
-Images work anonymously through `image.pollinations.ai`. Planning and narration
-need an account, so the skill signs in the Pollinations way:
+Planning, drawing and narration all go through `gen.pollinations.ai` with the same
+key. That key comes from Pollinations' own sign-in, so nothing is pasted:
 
 ```bash
 python3 scripts/postcard.py --login   # prints a code, opens enter.pollinations.ai/device
@@ -53,16 +55,18 @@ the skill and no `sk_` key is needed. The script reuses a key already saved by
 order: postcard token, then polli credentials, then the environment variable.
 
 Scopes requested: `generate profile`. Every call spends that account's pollen,
-like any other Pollinations request. Overridable models: `POSTCARD_TEXT_MODEL`,
-`POSTCARD_SPEECH_MODEL`, `POSTCARD_IMAGE_MODEL`.
+like any other Pollinations request; a signed-out run stops with a message
+instead of drawing, because the image endpoint answers `401` without a key.
+Overridable models: `POSTCARD_TEXT_MODEL`, `POSTCARD_SPEECH_MODEL`,
+`POSTCARD_IMAGE_MODEL`.
 
 ## Example
 
 `examples/jakarta-rain/` is a real run of the whole pipeline: `openai/gpt-5.4-nano`
-wrote the four prompts, captions and the narration line, the image endpoint drew
-the panels anonymously (so the script waited out the 45 s/IP limit), and
-`openai/tts-1` spoke the line into `narration.mp3` with the polli sign-in already
-on disk. `manifest.json` records the models, prompts and seeds.
+wrote the four prompts, captions and the narration line, the image endpoint on
+`gen.pollinations.ai` drew the panels, and `openai/tts-1` spoke the line into
+`narration.mp3` with the polli sign-in already on disk. `manifest.json` records
+the models, prompts, seeds and the endpoint each panel came from.
 
 ## Files
 

@@ -53,20 +53,21 @@ out/jakarta/
 ## Requirements
 
 - Python 3.9+, standard library only. No install step.
-- **Sign-in is optional and never asks for a key.** Run
+- **Sign-in is required and never asks for a key.** Run
   `python3 scripts/postcard.py --login` once: the script prints a short code,
   opens `enter.pollinations.ai/device`, you approve it there, and the token is
   stored in `~/.config/pollinations-postcard/token.json` (mode 600). A key
   already saved by `polli auth login` is reused as-is, and
   `POLLINATIONS_API_KEY` still works for CI. Nothing is pasted into the skill.
-- Images work signed out too, through `image.pollinations.ai`, at one image
-  every 45 seconds per IP. The script reads the limit's own retry hint and
-  waits, so a signed-out four-panel card takes about three minutes.
+- Images, text and speech all go through `gen.pollinations.ai` with that same
+  key, so one account pays for one card and the script never falls back to a
+  keyless host. Without a key the script stops and asks for `--login`: the image
+  endpoint answers `401` unsiged in.
 
-Signed out, the skill still runs: it plans the four panels locally from style
-suffixes, generates the images anonymously, skips narration and says so in the
-output. That fallback exists so the skill is useful before an account is set
-up, not to pretend the model calls happened.
+Signed in, the skill plans the four panels with the text model, draws them with
+the image endpoint and speaks the line. If the planning call fails it falls back
+to local style prompts and says so in the output; it never pretends a model call
+happened.
 
 Sign-in scopes are `generate profile`: enough to plan, narrate and read the
 account name, and nothing that can create or rotate API keys.
@@ -76,16 +77,17 @@ account name, and nothing that can create or rotate API keys.
 1. **Plan.** A text model (`openai/gpt-5.4-nano` by default) turns the brief
    into `{"panels":[{"prompt","caption"}],"narration"}`, JSON only. Any parse
    failure falls back to the local plan instead of failing the run.
-2. **Draw.** Each panel prompt goes to the image endpoint with a fixed seed, so
-   a rerun with the same seed reproduces the same card.
+2. **Draw.** Each panel prompt goes to `https://gen.pollinations.ai/image/{prompt}`
+   with a fixed seed and the signed-in key, so a rerun with the same seed
+   reproduces the same card and the panels bill the same account as the text.
 3. **Speak.** The narration line goes to `/v1/audio/speech` as MP3.
 4. **Assemble.** `postcard.html` inlines every image and the audio as base64,
    so the card survives being moved into an email, a chat or a folder.
 
 ## Notes
 
-- Image models: the anonymous endpoint serves its own default. Set a key and
-  pass `POSTCARD_IMAGE_MODEL` to pick any image model from `/v1/models`.
+- Image models: the endpoint serves `tongyi-mai/z-image-turbo` by default. Pass
+  `POSTCARD_IMAGE_MODEL` to pick any image model from `/image/models`.
 - Text and speech models are overridable with `POSTCARD_TEXT_MODEL` and
   `POSTCARD_SPEECH_MODEL`.
 - Billing: images and speech spend the account's pollen, like any other call.

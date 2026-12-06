@@ -16,7 +16,7 @@ import webbrowser
 from datetime import datetime, timezone
 from pathlib import Path
 
-IMAGE_HOST = "https://image.pollinations.ai/prompt"
+IMAGE_HOST = "https://gen.pollinations.ai/image"
 API_HOST = "https://gen.pollinations.ai"
 ENTER_HOST = os.environ.get("POLLINATIONS_ENTER_URL", "https://enter.pollinations.ai")
 LOGIN_SCOPE = "generate profile"
@@ -156,12 +156,14 @@ def retry_hint(detail):
     return int(match.group(1)) + 3 if match else None
 
 
-def fetch(url, timeout=180, retries=7):
-    """GET bytes, honouring the anonymous limit's own retry hint."""
+def fetch(url, key="", timeout=180, retries=7):
+    """GET bytes, honouring the rate limit's own retry hint."""
     last = None
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
     for attempt in range(retries + 1):
         try:
-            with urllib.request.urlopen(url, timeout=timeout) as response:
+            request = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 return response.read()
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", "replace")
@@ -198,10 +200,15 @@ def fetch_json(url, payload, key, timeout=120):
 
 
 def image_url(prompt, seed, model=""):
-    query = {"width": 1024, "height": 576, "nologo": "true", "seed": seed}
+    query = {"width": 1024, "height": 576, "seed": seed}
     if model:
         query["model"] = model
     return f"{IMAGE_HOST}/{urllib.parse.quote(prompt)}?{urllib.parse.urlencode(query)}"
+
+
+def draw(prompt, seed, model, key):
+    """Draw one panel through gen.pollinations.ai, billed to the signed-in account."""
+    return fetch(image_url(prompt, seed, model), key=key)
 
 
 def plan_locally(brief, panels):
@@ -408,21 +415,30 @@ def main():
     if not 1 <= args.panels <= 8:
         raise SystemExit("--panels must be 1..8")
 
+    key = api_key()
+    if not key:
+        # gen.pollinations.ai needs a key even for images (it answers 401 without
+        # one), so a signed-out run cannot draw anything: say so instead of
+        # writing a card with no panels.
+        raise SystemExit(
+            "sign in first: python3 scripts/postcard.py --login\n"
+            "  The image endpoint on gen.pollinations.ai needs your key, so every "
+            "panel is billed to your own account."
+        )
+    print(f"auth: {key_source()}")
+    print(f"images: {IMAGE_HOST} (your key)")
+
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    key = api_key()
-    print(f"auth: {key_source()}")
 
-    if key:
-        try:
-            plan = plan_with_model(args.brief, args.panels, key)
-            print(f"plan: {DEFAULT_TEXT_MODEL}")
-        except Exception as error:  # noqa: BLE001 - any plan failure uses the fallback
-            print(f"plan: falling back to local panels ({error})")
-            plan = plan_locally(args.brief, args.panels)
-    else:
-        print("plan: local panels (not signed in)")
+    try:
+        plan = plan_with_model(args.brief, args.panels, key)
+        planned_by = DEFAULT_TEXT_MODEL
+        print(f"plan: {DEFAULT_TEXT_MODEL}")
+    except Exception as error:  # noqa: BLE001 - any plan failure uses the fallback
+        print(f"plan: falling back to local panels ({error})")
         plan = plan_locally(args.brief, args.panels)
+        planned_by = "local"
 
     image_paths = []
     for index, panel in enumerate(plan["panels"]):
@@ -431,21 +447,17 @@ def main():
         if target.exists() and not args.force:
             print(f"panel {index + 1}: reusing {target.name}")
         else:
-            target.write_bytes(
-                fetch(image_url(panel["prompt"], seed, IMAGE_MODEL))
-            )
+            target.write_bytes(draw(panel["prompt"], seed, IMAGE_MODEL, key))
             print(f"panel {index + 1}: seed {seed}")
         image_paths.append(target)
 
     audio_path = None
     narration_model = None
-    if key and not args.no_audio:
+    if not args.no_audio:
         narration_model, audio = narrate(plan["narration"], args.voice, key)
         audio_path = out / "narration.mp3"
         audio_path.write_bytes(audio)
         print(f"narration: {narration_model} / {args.voice}")
-    elif not key:
-        print("narration: skipped (run --login to sign in)")
 
     (out / "postcard.html").write_text(
         render(args.brief, plan, image_paths, audio_path), encoding="utf-8"
@@ -454,9 +466,11 @@ def main():
         json.dumps(
             {
                 "brief": args.brief,
-                "planned_by": DEFAULT_TEXT_MODEL if key else "local",
+                "planned_by": planned_by,
                 "speech_model": narration_model,
                 "image_model": IMAGE_MODEL or "endpoint default",
+                "image_endpoint": IMAGE_HOST,
+                "image_auth": key_source(),
                 "seed": args.seed,
                 **plan,
             },

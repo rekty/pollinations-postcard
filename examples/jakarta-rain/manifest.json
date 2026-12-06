@@ -1,26 +1,28 @@
 {
-  "brief": "a rainy night in Jakarta, neon signs on wet asphalt, motorbikes passing",
+  "brief": "a rainy night in Jakarta",
   "planned_by": "openai/gpt-5.4-nano",
   "speech_model": "openai/tts-1",
   "image_model": "endpoint default",
+  "image_endpoint": "https://gen.pollinations.ai/image",
+  "image_auth": "POLLINATIONS_API_KEY",
   "seed": 7,
   "panels": [
     {
-      "prompt": "Rainy night in Jakarta, neon reflections shimmering on wet asphalt, several motorbikes streak past with visible motion blur, distant buildings with scattered window lights, light fog",
-      "caption": "jakarta neon rain"
+      "prompt": "Street scene in Jakarta at night, a lone person with an umbrella walks past neon signs and wet sidewalks, puddles reflecting lights, steam rising from a street drain, cinematic rain haze, wet asphalt texture, vibrant Indonesian city atmosphere, street-level view. Lighting: neon and streetlights with soft reflections on rain. Lens: 35mm wide, shallow depth of field.",
+      "caption": "rain on jakarta streets"
     },
     {
-      "prompt": "Close view at street level, wet road texture with puddles reflecting red and cyan neon signage, a rider in a helmet foregrounded, headlights diffused by rain",
-      "caption": "headlights in puddles"
+      "prompt": "Jakarta skyline at night with rain curtains, faint silhouettes of tall buildings in the distance, traffic lights blurred by downpour, a bus passing with streaked headlights, wet road shimmering, puddles and ripples from raindrops, moody atmosphere, urban density. Lighting: cool ambient moonlight mixed with warm neon. Lens: 24mm wide-angle, long exposure feel.",
+      "caption": "neon in downpour"
     },
     {
-      "prompt": "Wider street corner scene, neon storefront signs and overhead wiring, motorbike queue crossing under a streetlight halo, raindrops streak diagonally, crowd silhouettes",
-      "caption": "streetlight halo"
+      "prompt": "Close-up of raindrops on an umbrella fabric near a street stall, bokeh of red and green traffic lights behind, hands holding the umbrella, condensation and tiny droplets, subtle motion in falling rain, street details like signage and strings of lights. Lighting: warm tungsten from nearby stall lights. Lens: 85mm macro/portrait, creamy bokeh.",
+      "caption": "drops on umbrella"
     },
     {
-      "prompt": "Night after a brief shower, puddle splashes frozen by shutter timing, neon sign glow ripples across water, occasional passing bike as light trails, moody cinematic atmosphere",
-      "caption": "ripples of neon"
+      "prompt": "View from under a covered sidewalk/awning: dripping rainwater edges, passing motorbikes with light trails, reflections in a large puddle, storefronts and hanging signs, cinematic motion blur, dramatic contrast, Jakarta nightlife energy. Lighting: mixed warm storefront glow and cool streetlight. Lens: 50mm, moderate depth of field, motion blur.",
+      "caption": "motorbikes light trails"
     }
   ],
-  "narration": "Motorbikes cut through Jakarta\u2019s neon rain, their reflections shimmering on the wet streets."
+  "narration": "In rainy Jakarta, neon reflections shimmer as umbrellas and motorbikes glide through the downpour."
 }
